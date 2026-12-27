@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Codex Glance · 交互预览</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        align-content: center;
+        color: light-dark(#202126, #f2f3f5);
+        background: light-dark(#f5f7fa, #0e1014);
+        font:
+          14px/1.45 'Inter',
+          'Segoe UI',
+          'Noto Sans SC',
+          'Microsoft YaHei',
+          sans-serif;
+      }
+      main {
+        position: relative;
+        min-width: 0;
+        width: 100%;
+        max-width: 100vw;
+        padding: 0 20px 53px;
+        isolation: isolate;
+        background:
+          radial-gradient(
+            ellipse 60% 110% at 6% 76%,
+            light-dark(#e4f3f1, #102125) 0%,
+            transparent 75%
+          ),
+          radial-gradient(
+            ellipse 75% 120% at 95% 9%,
+            light-dark(#eeebfa, #1c1c30),
+            transparent 80%
+          ),
+          light-dark(#f5f7fa, #0e1014);
+      }
+      #ribbons {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        pointer-events: none;
+      }
+      #frame {
+        position: relative;
+        display: flex;
+        align-items: flex-end;
+        min-height: 425px;
+        max-width: 736px;
+        margin: auto;
+        padding-top: 248px;
+      }
+      #wordmark {
+        position: absolute;
+        top: 86px;
+        left: 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: light-dark(#191d24, #ecf1f4);
+        font:
+          500 25px/1 'Segoe UI',
+          sans-serif;
+        letter-spacing: -0.7px;
+      }
+      #wordmark svg {
+        width: 37px;
+        height: 31px;
+      }
+      #wordmark span {
+        font-weight: 400;
+        color: light-dark(#565f70, #b0b6c5);
+      }
+      #frame:is([data-mode='cache'], [data-mode='context'], [data-mode='speed']) #wordmark {
+        left: auto;
+        right: 15px;
+      }
+      #working {
+        display: none;
+      }
+      main:has([data-mode='overview']) {
+        padding: 0 37px 7px 7px;
+        background: light-dark(#fafafa, #181818);
+      }
+      #frame[data-mode='overview'] {
+        min-height: 155px;
+        padding-top: 57px;
+      }
+      #frame[data-mode='overview'] #wordmark,
+      main:has([data-mode='overview']) #ribbons {
+        display: none;
+      }
+      #frame[data-mode='overview'] #working {
+        display: flex;
+        position: absolute;
+        top: 15px;
+        left: 50%;
+        transform: translateX(-50%);
+        justify-content: center;
+        align-items: center;
+        gap: 7px;
+        height: 34px;
+        padding-inline: 12px;
+        border: 1px solid light-dark(#ddd, #404040);
+        border-radius: 22px;
+        background: light-dark(#f3f3f3, #2c2c2c);
+        color: light-dark(#383838, #eee);
+        font-size: 13px;
+        font-weight: 550;
+      }
+      #working span {
+        font-weight: 400;
+        color: light-dark(#565656, #adadad);
+      }
+      #composer {
+        flex: 1;
+        min-width: 0;
+        height: 98px;
+        border-radius: 21px;
+        background: light-dark(#fff, #363636);
+        padding: 13px 8px 7px;
+        box-shadow: inset 0 0 0 1px light-dark(#dadce3, #ffffff08);
+      }
+      #placeholder {
+        color: light-dark(#888, #747474);
+        font-size: 14px;
+        line-height: 22px;
+        margin: 0 0 26px 4px;
+      }
+      #row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        white-space: nowrap;
+        color: light-dark(#282828, #f5f5f5);
+        height: 30px;
+        font-size: 12.5px;
+      }
+      #row button {
+        appearance: none;
+        background: transparent;
+        border: none;
+        color: inherit;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font: inherit;
+        padding: 0;
+        flex: none;
+        height: 28px;
+      }
+      #row svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+      }
+      [data-composer-leading-controls],
+      [data-composer-trailing-controls] {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+      }
+      #row .add,
+      #row .voice {
+        width: 28px;
+      }
+      #row .access {
+        margin-left: 9px;
+        color: light-dark(#b53e00, #ff6410);
+        font-size: 13px;
+      }
+      #row .progress {
+        width: 16px;
+        color: light-dark(#888, #a8a8a8);
+      }
+      #row .model {
+        padding: 0 6px;
+        margin-left: 7px;
+        margin-right: 12px;
+        font-weight: 500;
+        letter-spacing: -0.1px;
+      }
+      #row .model span {
+        font-weight: 400;
+        margin-left: 4px;
+        color: light-dark(#7153af, #c4a4fe);
+      }
+      #row .stop {
+        margin-left: 8px;
+        width: 28px;
+        border-radius: 50%;
+        background: light-dark(#191919, #fff);
+        color: light-dark(#fff, #333);
+      }
+      #row .stop::before {
+        content: '';
+        width: 9px;
+        height: 9px;
+        border-radius: 1px;
+        background: currentColor;
+      }
+      #glance-host {
+        display: contents;
+      }
+      nav {
+        max-width: 736px;
+        margin: 22px auto;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 20px;
+        gap: 14px;
+        flex-wrap: wrap;
+        color: light-dark(#5c6370, #aeb4c2);
+        font-size: 13px;
+      }
+      nav div {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      nav button {
+        background: transparent;
+        color: inherit;
+        border: 1px solid light-dark(#ced1db, #363b45);
+        border-radius: 10px;
+        padding: 8px 14px;
+        font: inherit;
+        cursor: pointer;
+      }
+      nav button:hover,
+      nav button[aria-pressed='true'] {
+        background: light-dark(#e3e6f0, #272d36);
+        color: light-dark(#222, #f5f5f5);
+      }
+      @media (max-width: 756px) {
+        #wordmark {
+          display: none;
+        }
+        main {
+          padding-inline: 10px;
+        }
+      }
+      @media (max-width: 405px) {
+        #row .model span {
+          display: none;
+        }
+        #row .model {
+          margin-inline: 0;
+        }
+        #row .access {
+          margin-left: 2px;
+        }
+      }
+      @media (max-width: 327px) {
+        #row .access {
+          font-size: 11px;
+        }
+        #row .model {
+          padding: 0 2px;
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas id="ribbons" aria-hidden="true"></canvas>
+      <div id="frame">
+        <div id="wordmark">
+          <svg viewBox="0 0 40 34" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="mark" x1="0" y1="0" x2="1" y2=".3">
+                <stop stop-color="#89dec8" />
+                <stop offset=".52" stop-color="#75cfcb" />
+                <stop offset="1" stop-color="#bab3ff" />
+              </linearGradient>
+            </defs>
+            <path d="M3 17Q20 -6 37 17Q20 40 3 17Z" stroke="url(#mark)" stroke-width="3" />
+            <circle cx="20" cy="17" r="5" fill="url(#mark)" />
+          </svg>
+          <div>
+            <span>Codex</span>
+            Glance
+          </div>
+        </div>
+        <div id="working" aria-hidden="true">
+          <svg width="17" height="14" viewBox="0 0 20 16" fill="none">
+            <path
+              d="M10 8C8 5.3 6.5 4.5 5 4.5a3.5 3.5 0 1 0 0 7C8.5 11.5 11.5 4.5 15 4.5a3.5 3.5 0 1 1 0 7C13.5 11.5 12 10.7 10 8Z"
+              stroke="#b08af1"
+              stroke-width="1.5"
+            />
+          </svg>
+          处理中
+          <span>9分钟 23秒</span>
+        </div>
+        <div id="composer" data-codex-composer data-composer-rows>
+          <div id="placeholder">和 Codex 一起工作</div>
+          <div id="row" data-composer-footer-responsive>
+            <div data-composer-leading-controls>
+              <button
+                type="button"
+                class="add"
+                tabindex="-1"
+                data-composer-navigation-target="add-context"
+                aria-label="添加上下文"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+              </button>
+              <button
+                type="button"
+                class="access"
+                tabindex="-1"
+                data-composer-navigation-target="permissions"
+              >
+                完全访问
+              </button>
+              <div id="glance-host" data-codex-glance></div>
+            </div>
+            <div data-composer-trailing-controls aria-hidden="true">
+              <button type="button" class="progress" tabindex="-1" aria-label="上下文">
+                <svg width="14" height="14" viewBox="0 0 14 14">
+                  <circle
+                    cx="7"
+                    cy="7"
+                    r="5"
+                    stroke-dasharray="28.5 3"
+                    transform="rotate(-90 7 7)"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="model"
+                tabindex="-1"
+                data-composer-navigation-target="reasoning"
+              >
+                GPT-6.3 Astra
+                <span>Persistent</span>
+              </button>
+              <button type="button" class="voice" tabindex="-1" aria-label="麦克风">
+                <svg width="16" height="16" viewBox="0 0 24 24">
+                  <rect x="8.5" y="2.1" width="7" height="12.9" rx="3.5" />
+                  <path d="M5.2 11.5a6.8 6.8 0 0 0 13.6 0M12 18.5V21" />
+                </svg>
+              </button>
+              <button type="button" class="stop" tabindex="-1" aria-label="停止"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+    <nav aria-label="预览选项">
+      <span>示例数据 · 悬停查看，点击固定，Esc 收起</span>
+      <div>
+        <button type="button" data-look="glow" aria-pressed="true">微光</button>
+        <button type="button" data-look="line" aria-pressed="false">细轨</button>
+        <button type="button" id="theme">浅色</button>
+      </div>
+    </nav>
+    <script>
+      /* GLANCE_RENDERER */
+
+      let theme = 'dark',
+        look = 'glow';
+      const frame = document.getElementById('frame');
+      const shadow = document.getElementById('glance-host').attachShadow({ mode: 'open' });
+      const strip = document.createElement('div');
+      strip.id = 'glance-strip';
+      const sizing = document.createElement('style');
+      sizing.textContent =
+        ':host{display:contents}#glance-strip{display:inline-flex; flex-shrink:0; align-items:center; position:relative; margin-inline:6px; font-size:12.5px}';
+      shadow.append(sizing, strip);
+
+      function background() {
+        const canvas = document.getElementById('ribbons'),
+          s = Math.min(3, Math.max(2, devicePixelRatio));
+        const dark = theme === 'dark';
+        const width = 860,
+          height = 405;
+        canvas.width = width * s;
+        canvas.height = height * s;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(s, s);
+        const shade = ctx.createLinearGradient(0, 0, width, 0);
+        shade.addColorStop(0, dark ? '#68d7b9' : '#54b9a4');
+        shade.addColorStop(0.43, dark ? '#569fa5' : '#92cbdd');
+        shade.addColorStop(0.82, dark ? '#9086d7' : '#a2a1df');
+        shade.addColorStop(1, dark ? '#beb0ff' : '#847bc7');
+        ctx.strokeStyle = shade;
+        for (let n = 0; n < 32; n++) {
+          let t = n / 31;
+          ctx.beginPath();
+          ctx.moveTo(-5, 152 + t * 145);
+          ctx.bezierCurveTo(129, 215 - t * 50, 193, 280 - t * 165, 364, 142 + t * 14);
+          ctx.bezierCurveTo(545, 3 + t * 206, 658, 50 + t * 250, 873, 167 - t * 152);
+          ctx.globalAlpha =
+            (0.038 + 0.18 * Math.pow(Math.sin(t * 3.14 + 0.27), 4)) * (dark ? 1 : 1.65);
+          ctx.lineWidth = 0.62;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        let seed = 362;
+        function rand() {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        }
+        for (let n = 0; n < 143; n++) {
+          const x = rand() * width,
+            y = rand() * height,
+            size = 0.2 + rand() * 0.64;
+          ctx.fillStyle = dark ? '#a9bfce' : '#6586b1';
+          ctx.globalAlpha = 0.04 + rand() * 0.28;
+          ctx.beginPath();
+          ctx.arc(x, y, size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      const now = Date.now();
+      const sample = {
+        conversationId: 'preview',
+        model: 'demo',
+        turn0Tokens: 28100,
+        totalOutputTokens: 12000,
+        totalThinkingTokens: 6000,
+        contextTokens: 97300,
+        maxContextTokens: 256000,
+        cachedIn: 94186,
+        compactionCount: 2,
+        generation: { tps: 86.4, ttft: 1.8, output: 2600 },
+        turnSpeed: { userStepIndex: 12 },
+        quotaGroups: [
+          {
+            buckets: [
+              { window: 'weekly', remainingFraction: 0.61, resetTime: now + 78 * 3600e3 },
+              { window: '5h', remainingFraction: 0.94, resetTime: now + 138 * 60e3 },
+            ],
+          },
+        ],
+      };
+      const project = (data) => renderGlance(strip, data, { look, dark: theme === 'dark' });
+      for (const [i, tps] of [36, 50, 38, 66, 49, 80, 65, 72, 48, 60, 53, 86.4].entries())
+        project({
+          ...sample,
+          turnSpeed: { userStepIndex: i + 1 },
+          generation: { ...sample.generation, tps },
+        });
+      const modes = document.querySelectorAll('nav [data-look]');
+      const themeBtn = document.getElementById('theme');
+      function refresh() {
+        document.documentElement.style.colorScheme = theme;
+        themeBtn.textContent = theme === 'dark' ? '浅色' : '深色';
+        for (const b of modes) b.setAttribute('aria-pressed', String(look === b.dataset.look));
+        background();
+        project(sample);
+      }
+      for (const b of modes)
+        b.addEventListener('click', () => {
+          look = b.dataset.look;
+          refresh();
+        });
+      themeBtn.onclick = () => {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        refresh();
+      };
+      function updateMark() {
+        const button = strip.querySelector('[aria-expanded=true]');
+        frame.dataset.mode = button?.dataset.show || 'idle';
+      }
+      new MutationObserver(updateMark).observe(strip, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['aria-expanded'],
+      });
+      refresh();
+      strip
+        .querySelector('[data-show=cache]')
+        .dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    </script>
+  </body>
+</html>
