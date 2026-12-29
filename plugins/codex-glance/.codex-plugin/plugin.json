@@ -1,0 +1,25 @@
+{
+  "name": "codex-glance",
+  "version": "0.3.0",
+  "description": "Windows 版 Codex 输入框内嵌用量状态栏，显示上下文、缓存、生成速度和剩余额度。",
+  "author": { "name": "Issac-Wan" },
+  "homepage": "https://github.com/Issac-Wan/codex-glance",
+  "repository": "https://github.com/Issac-Wan/codex-glance",
+  "license": "MIT",
+  "keywords": ["codex", "glance", "usage", "context", "quota"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Codex Glance",
+    "shortDescription": "在输入框里查看上下文、缓存命中率、速度和剩余额度",
+    "longDescription": "通过 Windows 本机辅助程序在输入框内显示状态栏。插件开关控制自动加载，可选微光和细轨两套主题。需要 Microsoft Store 版 Codex、Node.js 和本地调试端口。普通冷启动时可能重开一次，请仅在可信电脑使用。",
+    "developerName": "Issac-Wan",
+    "category": "Productivity",
+    "brandColor": "#70CFB6",
+    "composerIcon": "./assets/glance.png",
+    "logo": "./assets/glance.png",
+    "defaultPrompt": [
+      "查看 Codex Glance 的运行状态",
+      "打开 Glance 设置，切换输入框主题"
+    ]
+  }
+}

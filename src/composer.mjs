@@ -31,7 +31,8 @@ export function mountGlance(doc, renderGlance, quotaGroups, look = 'glow') {
         for (const fiber of [first, first.alternate]) {
           if (!fiber) continue;
           let root = fiber;
-          for (let i = 0; i < 256 && root.return; i++) root = root.return;
+          // Desktop can nest a composer more than 400 levels deep.
+          while (root.return) root = root.return;
           if (root.stateNode?.current === root) return fiber;
         }
         return first.alternate ? null : first;
@@ -44,7 +45,7 @@ export function mountGlance(doc, renderGlance, quotaGroups, look = 'glow') {
     const view = editor.closest('[data-thread-id],[data-conversation-id]');
     if (view) return asId(view.dataset.threadId ?? view.dataset.conversationId);
     let fiber = currentFiber(editor, field);
-    for (let depth = 0; fiber && depth < 180; depth++, fiber = fiber.return) {
+    for (; fiber; fiber = fiber.return) {
       const props = fiber.memoizedProps;
       if (!props) continue;
       const id = props.conversationId ?? props.threadId ?? props.match?.params?.conversationId;
@@ -59,7 +60,7 @@ export function mountGlance(doc, renderGlance, quotaGroups, look = 'glow') {
     // account objects cross the renderer boundary.
     try {
       let fiber = currentFiber(slot.control, slot.field);
-      for (let depth = 0; fiber && depth < 180; depth++, fiber = fiber.return) {
+      for (; fiber; fiber = fiber.return) {
         const client = fiber.memoizedProps?.value;
         if (typeof client?.getQueryCache !== 'function') continue;
         const queries = client

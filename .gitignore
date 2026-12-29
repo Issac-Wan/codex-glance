@@ -11,3 +11,4 @@ test-results/
 *.bak
 *.local
 .cache/
+dist/*.exe

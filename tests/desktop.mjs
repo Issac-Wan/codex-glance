@@ -104,6 +104,7 @@ try {
     const glance = page.locator('#codex-glance');
     const labels = () => glance.locator('.cg-hud [data-number]:visible').allTextContents();
     await refresh();
+    assert.equal(channel.visible, true);
     assert.deepEqual(seen, [first]);
     assert(await glance.locator('.cg-spark').isVisible());
     assert.equal(await glance.locator('.cg-trend').getAttribute('aria-label'), '最近 2 轮');
@@ -123,13 +124,18 @@ try {
     assert.equal(seen.at(-1), second);
     assert(await glance.locator('.cg-spark').isHidden());
     assert.equal((await labels())[1], '0.0%');
-    // Simulate a committed React tree with a stale alternate.
+    // Desktop can keep the active composer over 400 levels below the root.
+    // The alternate must still be ignored and the quota provider found.
     await page.evaluate(
       ({ first, second }) => {
         delete document.querySelector('#composer').dataset.threadId;
         const root = { stateNode: {} };
         root.stateNode.current = root;
-        const active = { memoizedProps: { conversationId: first }, return: root };
+        const nested = (parent, depth) => {
+          for (let i = 0; i < depth; i++) parent = { return: parent };
+          return parent;
+        };
+        const active = { memoizedProps: { conversationId: first }, return: nested(root, 414) };
         document.querySelector('#placeholder').__reactFiber$fixture = {
           memoizedProps: { conversationId: second },
           alternate: active,
@@ -139,10 +145,13 @@ try {
           secondary_window: { used_percent: 50, limit_window_seconds: 604800 },
         };
         window.rows = [{ state: { data: { rate_limit: rate }, dataUpdatedAt: Date.now() } }];
-        document.querySelector('.access').__reactFiber$fixture = {
-          return: root,
-          memoizedProps: { value: { getQueryCache: () => ({ findAll: () => window.rows }) } },
-        };
+        document.querySelector('.access').__reactFiber$fixture = nested(
+          {
+            return: nested(root, 239),
+            memoizedProps: { value: { getQueryCache: () => ({ findAll: () => window.rows }) } },
+          },
+          200,
+        );
       },
       { first, second },
     );
@@ -196,13 +205,15 @@ try {
     assert.equal(await page.locator('.add + [data-codex-glance]').count(), 1);
     const previous = seen.length;
     socket.navigate('https://example.invalid');
+    assert.equal(channel.visible, false);
     assert.equal(await channel.refresh(), false);
     assert.equal(seen.length, previous);
     socket.navigate();
     await refresh();
     assert.equal(await glance.count(), 1);
     await page.evaluate(() => document.querySelector('#row').remove());
-    await settle();
+    await refresh();
+    assert.equal(channel.visible, false);
     assert.equal(await glance.count(), 0);
     await channel.close();
     assert.equal(await page.evaluate(() => !!window.__codexGlance), false);

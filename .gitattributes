@@ -2,5 +2,6 @@
 *.png binary
 *.cmd text eol=crlf
 *.gif binary
+*.ico binary
 dist/glance.js text eol=lf linguist-generated=true
 docs/preview.html text eol=lf linguist-generated=true

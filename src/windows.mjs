@@ -14,7 +14,13 @@ const execute = promisify(execFile);
 export async function queryWindows(command) {
   const { stdout } = await execute(
     powershell,
-    ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
+    [
+      '-NoLogo',
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      '[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);' + command,
+    ],
     { timeout: 30000, windowsHide: true, encoding: 'utf8', maxBuffer: 32768 },
   );
   return stdout.trim() ? JSON.parse(stdout) : null;
@@ -27,4 +33,14 @@ export async function isCodexOpen() {
   const result = await queryWindows(codexProcessQuery);
   if (typeof result !== 'boolean') throw Error('Unknown application state');
   return result;
+}
+
+// Only replay navigation, never actions, file arguments, prompts or switches.
+export function launchRequest(line) {
+  if (typeof line !== 'string' || line.length > 120) return null;
+  const match =
+    /^launch (glow|line)(?: (codex:\/\/(?:threads\/(?:new|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})|settings|skills)\/?))?$/.exec(
+      line,
+    );
+  return match ? { look: match[1], link: match[2] || '' } : null;
 }

@@ -81,6 +81,7 @@ export async function connectComposer(target, port, look, bundle, read, Socket =
   let frame,
     context,
     installed,
+    visible = false,
     sequence = 0,
     closed = false;
   function retire() {
@@ -167,7 +168,11 @@ export async function connectComposer(target, port, look, bundle, read, Socket =
       get closed() {
         return closed;
       },
+      get visible() {
+        return visible && !closed && !!context && installed === context;
+      },
       async refresh() {
+        visible = false;
         const key = context;
         if (!key || closed) return false;
         if (installed !== key) {
@@ -189,6 +194,7 @@ export async function connectComposer(target, port, look, bundle, read, Socket =
           'window.__codexGlance?.update(' + JSON.stringify(rows.filter(Boolean)) + ')',
         );
         // A welcome screen without a composer is still a valid, ready document.
+        visible = Number.isInteger(result) && result > 0 && context === key;
         return Number.isInteger(result);
       },
       async close() {

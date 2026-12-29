@@ -8,6 +8,7 @@
 npm ci
 npm run build
 npm run check
+npm run build:windows
 ```
 
 | 文件 | 职责 |
@@ -17,6 +18,14 @@ npm run check
 | `src/glance.html`、`glance.css`、`renderer.mjs` | 两套主题、浮窗、键盘操作和宽度适配 |
 | `src/composer.mjs`、`desktop.mjs` | 识别输入框，检查页面来源，挂载和清理界面 |
 | `scripts/start.mjs`、`helper.mjs` | 核验 Windows 应用和本次启动的本机端口，管理辅助进程 |
+| `src/session.mjs` | 管理本次连接、暂停、切换主题和清理 |
+| `windows/Installation.cs`、`scripts/uninstall.mjs` | 管理当前用户的运行文件和 Glance 自有快捷方式 |
+| `windows/ColdStart.cs`、`Restart.cs`、`Watcher.cs` | 识别冷启动、请求正常退出并管理本次重开 |
+| `windows/Glance.cs`、`View.cs`、`Glance.xaml` | 托盘、安装及管理界面 |
+| `windows/NativePlugin.cs` | 通过桌面自带的 CLI 注册本地插件，并读取其用户级安装和启用状态 |
+| `.agents/plugins/marketplace.json`、`plugins/codex-glance/` | 本地插件源、插件清单、图标和状态查询技能 |
+
+Windows x64 下运行 `windows\Build.cmd` 即可用 .NET Framework 编译 `dist\CodexGlance-Setup.exe`，无需安装 npm 依赖。安装包的内嵌文件列表在 `windows/Glance.rsp`，新增运行文件时请同步调整卸载清单。Windows 集成测试使用临时目录和自建窗口，测试正常退出、拒绝、取消、启停、主题切换及卸载，不会重启真实 Codex。
 
 修改源码后用 `npm run build` 重新生成 `dist/glance.js` 和 `docs/preview.html`，请勿直接修改这两个文件。提交前运行 `npm run check`。它会检查构建产物的一致性，运行合成记录测试，并用无头 Chromium 验证交互、窄窗口、会话切换与模拟桌面接入。
 

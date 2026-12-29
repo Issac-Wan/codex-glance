@@ -15,8 +15,7 @@ export function paint(strip, data, options, template, measure, recordSpeed) {
     app.innerHTML = template;
     const q = (sel) => app.querySelector(sel);
     const stage = q('.cg-stage'),
-      pop = q('.cg-pop'),
-      pin = q('.cg-pin');
+      pop = q('.cg-pop');
     const buttons = [...app.querySelectorAll('[data-show]')];
     const panes = [...app.querySelectorAll('[data-pane]')];
     const titles = {
@@ -29,7 +28,6 @@ export function paint(strip, data, options, template, measure, recordSpeed) {
     const listen = (el, type, fn, more = {}) =>
       el.addEventListener(type, fn, { ...more, signal: signalGroup.signal });
     let active = null,
-      pinned = false,
       closeTimer = 0;
     const host = strip.getRootNode().host;
     const field = host?.closest('[data-composer-rows]') || strip.closest('[data-composer-rows]');
@@ -133,8 +131,6 @@ export function paint(strip, data, options, template, measure, recordSpeed) {
       for (const pane of panes) pane.hidden = pane.dataset.pane !== active;
       q('h3').textContent = titles[active];
       pop.setAttribute('aria-label', titles[active]);
-      pin.setAttribute('aria-pressed', String(pinned));
-      pin.setAttribute('aria-label', pinned ? '取消固定面板' : '固定面板');
       pop.hidden = false;
       if (pop.showPopover && !pop.matches(':popover-open')) pop.showPopover();
       place();
@@ -142,13 +138,12 @@ export function paint(strip, data, options, template, measure, recordSpeed) {
     let waitForMove = false;
     const close = () => {
       active = null;
-      pinned = false;
       refresh();
     };
     const later = (e) => {
-      if (pinned || e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch') return;
       win.clearTimeout(closeTimer);
-      closeTimer = win.setTimeout(close, 350);
+      closeTimer = win.setTimeout(close, 180);
     };
     pop.setAttribute('popover', 'manual');
     for (const b of buttons) {
@@ -156,7 +151,7 @@ export function paint(strip, data, options, template, measure, recordSpeed) {
       b.setAttribute('aria-controls', 'glance-details');
       const hover = (e) => {
         win.clearTimeout(closeTimer);
-        if (!pinned && e.pointerType !== 'touch' && active !== key) {
+        if (e.pointerType !== 'touch' && active !== key) {
           active = key;
           refresh();
         }
@@ -174,21 +169,17 @@ export function paint(strip, data, options, template, measure, recordSpeed) {
       listen(b, 'pointerleave', later);
       listen(b, 'click', (e) => {
         e.stopPropagation();
-        if (active === key && pinned) {
-          close();
-          return;
-        }
+        // A mouse already previews on hover. Touch and keyboard can toggle.
+        if (e.pointerType !== 'mouse' && active === key) return close();
         active = key;
-        pinned = true;
         refresh();
+      });
+      listen(b, 'blur', () => {
+        if (active === key && !b.matches(':hover')) close();
       });
     }
     listen(pop, 'pointerenter', () => win.clearTimeout(closeTimer));
     listen(pop, 'pointerleave', later);
-    listen(pin, 'click', () => {
-      pinned = !pinned;
-      refresh();
-    });
     listen(
       doc,
       'pointerdown',
@@ -198,12 +189,9 @@ export function paint(strip, data, options, template, measure, recordSpeed) {
       { capture: true },
     );
     listen(doc, 'keydown', (e) => {
-      if (active && e.key === 'Escape') {
-        if (pop.contains(app.getRootNode().activeElement))
-          buttons.find((b) => b.dataset.show === active)?.focus();
-        close();
-      }
+      if (active && e.key === 'Escape') close();
     });
+    listen(win, 'blur', close);
     const resize = () => {
       fit();
       place();
@@ -347,9 +335,6 @@ export function paint(strip, data, options, template, measure, recordSpeed) {
     }
     txt(item, '[data-number]', label);
     metric('.cg-account ' + cls, value);
-    row
-      .querySelector('svg>circle:nth-child(2)')
-      .setAttribute('stroke-dasharray', (value ?? 0) + ' 100');
     txt(row, 'small', reset);
   });
   q('.cg-quota').hidden = q('.cg-rule').hidden = !quotaLabels.length;

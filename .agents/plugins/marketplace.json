@@ -1,0 +1,12 @@
+{
+  "name": "glance-local",
+  "interface": { "displayName": "Codex Glance · 本地插件" },
+  "plugins": [
+    {
+      "name": "codex-glance",
+      "source": { "source": "local", "path": "./plugins/codex-glance" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

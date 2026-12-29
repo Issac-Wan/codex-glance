@@ -21,7 +21,10 @@ if errorlevel 3 (
 )
 if not errorlevel 1 exit /b 0
 if errorlevel 2 (set "LOOK=line") else (set "LOOK=glow")
-node.exe "%~dp0scripts\start.mjs" --launch %LOOK%
+set "GLANCE_NODE=node.exe"
+if exist "%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe" set "GLANCE_NODE=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe"
+if exist "%ProgramFiles%\nodejs\node.exe" set "GLANCE_NODE=%ProgramFiles%\nodejs\node.exe"
+"%GLANCE_NODE%" "%~dp0scripts\start.mjs" --launch %LOOK%
 if errorlevel 1 (
   echo.
   echo   See README.md for setup and troubleshooting.

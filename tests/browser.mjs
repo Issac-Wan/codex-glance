@@ -38,8 +38,12 @@ try {
   }
   await at('.cg-cache').click();
   await at('.cg-context').hover();
-  assert.equal(await current(), '缓存命中率');
-  assert.equal(await at('.cg-pin').getAttribute('aria-pressed'), 'true');
+  assert.equal(await current(), '上下文占用');
+  assert.equal(await at('.cg-pop button').count(), 0);
+  await at('.cg-context').click();
+  await page.mouse.move(1, 1);
+  await at('.cg-pop').waitFor({ state: 'hidden', timeout: 1500 });
+  await at('.cg-speed').hover();
   await page.keyboard.press('Escape');
   assert(await at('.cg-pop').isHidden());
   await at('.cg-context').focus();
@@ -47,15 +51,23 @@ try {
   assert.equal(await current(), '上下文占用');
   await at('#placeholder').click();
   assert(await at('.cg-pop').isHidden());
-  await at('.cg-quota').click();
-  await at('.cg-quota').click();
+  await at('.cg-quota').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await current(), '剩余额度');
+  for (const row of await at('.cg-account .cg-row').all()) {
+    const icon = await row.locator('svg').boundingBox();
+    const number = await row.locator('[data-number]').boundingBox();
+    const reset = await row.locator('small').boundingBox();
+    assert(icon.width === 16 && number.x - icon.x - icon.width <= 8);
+    assert(reset.x > number.x + number.width && reset.y < number.y + number.height);
+  }
+  await page.keyboard.press('Enter');
   assert(await at('.cg-pop').isHidden());
-  await at('.cg-speed').hover();
-  await at('.cg-pin').click();
-  await at('.cg-pin').focus();
+  await at('.cg-speed').focus();
+  await page.keyboard.press('Space');
   await page.keyboard.press('Escape');
   assert(await at('.cg-speed').evaluate((el) => el === el.getRootNode().activeElement));
-  console.log('Verified five readings, popover geometry, hover, pin, keyboard and dismissal');
+  console.log('Verified readings, compact quota rows, hover, keyboard and dismissal');
 
   await update({
     cachedIn: 0,

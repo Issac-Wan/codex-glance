@@ -370,7 +370,7 @@
       </div>
     </main>
     <nav aria-label="预览选项">
-      <span>示例数据 · 悬停查看，点击固定，Esc 收起</span>
+        <span>示例数据 · 悬停查看，移开或按 Esc 收起</span>
       <div>
         <button type="button" data-look="glow" aria-pressed="true">微光</button>
         <button type="button" data-look="line" aria-pressed="false">细轨</button>
@@ -533,8 +533,7 @@ function paint(strip, data, options, template, measure, recordSpeed) {
     app.innerHTML = template;
     const q = (sel) => app.querySelector(sel);
     const stage = q('.cg-stage'),
-      pop = q('.cg-pop'),
-      pin = q('.cg-pin');
+      pop = q('.cg-pop');
     const buttons = [...app.querySelectorAll('[data-show]')];
     const panes = [...app.querySelectorAll('[data-pane]')];
     const titles = {
@@ -547,7 +546,6 @@ function paint(strip, data, options, template, measure, recordSpeed) {
     const listen = (el, type, fn, more = {}) =>
       el.addEventListener(type, fn, { ...more, signal: signalGroup.signal });
     let active = null,
-      pinned = false,
       closeTimer = 0;
     const host = strip.getRootNode().host;
     const field = host?.closest('[data-composer-rows]') || strip.closest('[data-composer-rows]');
@@ -651,8 +649,6 @@ function paint(strip, data, options, template, measure, recordSpeed) {
       for (const pane of panes) pane.hidden = pane.dataset.pane !== active;
       q('h3').textContent = titles[active];
       pop.setAttribute('aria-label', titles[active]);
-      pin.setAttribute('aria-pressed', String(pinned));
-      pin.setAttribute('aria-label', pinned ? '取消固定面板' : '固定面板');
       pop.hidden = false;
       if (pop.showPopover && !pop.matches(':popover-open')) pop.showPopover();
       place();
@@ -660,13 +656,12 @@ function paint(strip, data, options, template, measure, recordSpeed) {
     let waitForMove = false;
     const close = () => {
       active = null;
-      pinned = false;
       refresh();
     };
     const later = (e) => {
-      if (pinned || e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch') return;
       win.clearTimeout(closeTimer);
-      closeTimer = win.setTimeout(close, 350);
+      closeTimer = win.setTimeout(close, 180);
     };
     pop.setAttribute('popover', 'manual');
     for (const b of buttons) {
@@ -674,7 +669,7 @@ function paint(strip, data, options, template, measure, recordSpeed) {
       b.setAttribute('aria-controls', 'glance-details');
       const hover = (e) => {
         win.clearTimeout(closeTimer);
-        if (!pinned && e.pointerType !== 'touch' && active !== key) {
+        if (e.pointerType !== 'touch' && active !== key) {
           active = key;
           refresh();
         }
@@ -692,21 +687,17 @@ function paint(strip, data, options, template, measure, recordSpeed) {
       listen(b, 'pointerleave', later);
       listen(b, 'click', (e) => {
         e.stopPropagation();
-        if (active === key && pinned) {
-          close();
-          return;
-        }
+        // A mouse already previews on hover. Touch and keyboard can toggle.
+        if (e.pointerType !== 'mouse' && active === key) return close();
         active = key;
-        pinned = true;
         refresh();
+      });
+      listen(b, 'blur', () => {
+        if (active === key && !b.matches(':hover')) close();
       });
     }
     listen(pop, 'pointerenter', () => win.clearTimeout(closeTimer));
     listen(pop, 'pointerleave', later);
-    listen(pin, 'click', () => {
-      pinned = !pinned;
-      refresh();
-    });
     listen(
       doc,
       'pointerdown',
@@ -716,12 +707,9 @@ function paint(strip, data, options, template, measure, recordSpeed) {
       { capture: true },
     );
     listen(doc, 'keydown', (e) => {
-      if (active && e.key === 'Escape') {
-        if (pop.contains(app.getRootNode().activeElement))
-          buttons.find((b) => b.dataset.show === active)?.focus();
-        close();
-      }
+      if (active && e.key === 'Escape') close();
     });
+    listen(win, 'blur', close);
     const resize = () => {
       fit();
       place();
@@ -865,9 +853,6 @@ function paint(strip, data, options, template, measure, recordSpeed) {
     }
     txt(item, '[data-number]', label);
     metric('.cg-account ' + cls, value);
-    row
-      .querySelector('svg>circle:nth-child(2)')
-      .setAttribute('stroke-dasharray', (value ?? 0) + ' 100');
     txt(row, 'small', reset);
   });
   q('.cg-quota').hidden = q('.cg-rule').hidden = !quotaLabels.length;
@@ -1039,75 +1024,50 @@ const template = `<style>
   border-radius: 0 0 2px 0;
 }
 #codex-glance .cg-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 24px;
-  margin: 0 0 12px;
-}
-#codex-glance .cg-heading h3 {
   font: 560 14px/1.4 var(--cg-font);
-  letter-spacing: 0.15px;
-  margin: 0;
+  margin: 0 0 12px;
   color: var(--cg-fg);
 }
-#codex-glance .cg-heading .cg-pin {
-  width: 26px;
-  height: 26px;
-  color: var(--cg-mute);
-  margin-right: -5px;
-}
-#codex-glance .cg-heading .cg-pin[aria-pressed='true'] {
-  color: var(--cg-accent);
-  background: color-mix(in srgb, var(--cg-accent) 13%, transparent);
-}
-#codex-glance .cg-pin[aria-pressed='true'] svg {
-  fill: currentColor;
+#codex-glance .cg-account {
+  display: grid;
+  gap: 12px;
 }
 #codex-glance .cg-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 16px 48px minmax(0, 1fr);
   align-items: center;
-  gap: 13px;
-  padding: 0 0 13px;
-}
-#codex-glance .cg-row + .cg-row {
-  border-top: 1px solid var(--cg-line);
-  padding: 13px 0 1px;
+  gap: 7px;
 }
 #codex-glance .cg-row > svg {
   color: var(--cg-tint);
-  stroke-width: 2.85;
 }
 #codex-glance .cg-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 6px;
+  flex-wrap: wrap;
   color: var(--cg-text);
   font-size: 13px;
-  font-weight: 500;
-  line-height: 1.5;
 }
 #codex-glance .cg-meta small {
-  display: block;
-  margin-top: 2px;
-  white-space: nowrap;
   color: var(--cg-mute);
   font-size: 12px;
-  font-weight: 400;
 }
 #codex-glance .cg-value {
   display: inline-flex;
   align-items: baseline;
   color: var(--cg-fg);
-  margin-left: auto;
-  letter-spacing: -0.65px;
-  font-size: 24px;
-  font-weight: 500;
-  line-height: 1.22;
+  font-size: 17px;
+  font-weight: 450;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
 }
-#codex-glance .cg-value span {
+#codex-glance .cg-value [data-number] + span {
   color: var(--cg-mute);
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 400;
-  margin-left: 2px;
-  letter-spacing: 0;
+  margin-left: 1px;
 }
 #codex-glance .cg-pair,
 #codex-glance .cg-info {
@@ -1118,12 +1078,8 @@ const template = `<style>
   color: var(--cg-mute);
   font-size: 12px;
 }
-#codex-glance .cg-pair .cg-value {
-  margin-left: 0;
-  font-size: 25px;
-}
-#codex-glance .cg-pair .cg-value span {
-  font-size: 14px;
+#codex-glance .cg-row .cg-value {
+  font-size: 16px;
 }
 #codex-glance .cg-info {
   border-top: 1px solid var(--cg-line);
@@ -1196,8 +1152,7 @@ const template = `<style>
 #codex-glance [data-look='line'] .cg-hud {
   margin-left: auto;
 }
-#codex-glance [data-look='line'] .cg-quota svg,
-#codex-glance [data-look='line'] .cg-row > svg {
+#codex-glance [data-look='line'] .cg-quota svg {
   display: none;
 }
 #codex-glance [data-look='line'] .cg-abbr {
@@ -1222,38 +1177,9 @@ const template = `<style>
   background: var(--cg-tint);
   border-radius: 9px;
 }
-#codex-glance [data-look='line'] .cg-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 9px;
-  padding: 0;
-}
-#codex-glance [data-look='line'] .cg-row + .cg-row {
-  border: 0;
-  margin-top: 15px;
-}
-#codex-glance [data-look='line'] .cg-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-#codex-glance [data-look='line'] .cg-meta small {
-  font-size: 11.5px;
-}
-#codex-glance [data-look='line'] .cg-value {
-  font-size: 17px;
-  letter-spacing: 0;
-}
-#codex-glance [data-look='line'] .cg-value span {
-  font-size: 13px;
-}
 #codex-glance [data-look='line'] .cg-widebar {
   grid-column: 1/-1;
   width: 100%;
-  height: 5px;
-}
-#codex-glance [data-look='line'] .cg-account {
-  padding-block: 2px 4px;
 }
 #codex-glance {
   display: inline-flex;
@@ -1292,8 +1218,7 @@ const template = `<style>
   top: -7px;
   transform: rotate(225deg);
 }
-#codex-glance .cg-gauge circle[stroke-dasharray='0 100'],
-#codex-glance .cg-row svg > circle[stroke-dasharray='0 100'] {
+#codex-glance .cg-gauge circle[stroke-dasharray='0 100'] {
   visibility: hidden;
 }
 #codex-glance [data-warning] {
@@ -1301,14 +1226,6 @@ const template = `<style>
 }
 #codex-glance [data-warning] .cg-gauge {
   color: var(--cg-tint);
-}
-#codex-glance [hidden] + .cg-row {
-  border-top: 0;
-  margin-top: 0;
-  padding-top: 0;
-}
-#codex-glance .cg-account .cg-row:not([hidden]):has(+ .cg-row[hidden]) {
-  padding-bottom: 0;
 }
 #codex-glance .cg-context > span,
 #codex-glance .cg-speed > span {
@@ -1322,12 +1239,6 @@ const template = `<style>
 }
 #codex-glance .cg-unit {
   margin-left: 3px;
-}
-#codex-glance .cg-pop .cg-value span[data-number] {
-  font: inherit;
-  color: inherit;
-  letter-spacing: inherit;
-  margin: 0;
 }
 #codex-glance .cg-cache svg {
   color: var(--cg-blue);
@@ -1378,7 +1289,7 @@ const template = `<style>
   font-variant-numeric: tabular-nums;
 }
 #codex-glance .cg-rate .cg-value span:last-child {
-  margin-left: 5px;
+  margin-left: 4px;
 }
 #codex-glance .cg-cache-view .cg-info {
   margin-top: 11px;
@@ -1497,66 +1408,35 @@ const template = `<style>
     </button>
   </div>
   <div class="cg-pop" hidden="" role="region" aria-label="用量详情" id="glance-details">
-    <header class="cg-heading">
-      <h3>剩余额度</h3>
-      <button type="button" class="cg-pin" aria-label="固定面板" aria-pressed="false">
-        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="m13.4 3 7.6 7.6M14.8 4.4l-6 4.1-3.4-.1L4 9.8 14.2 20l1.4-1.4-.1-3.4 4.1-6M9 15l-6.5 6.5"
-          ></path>
-        </svg>
-      </button>
-    </header>
+    <h3 class="cg-heading">剩余额度</h3>
     <div class="cg-pane cg-account" data-pane="quota">
       <div class="cg-row cg-q1">
-        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-          <circle class="cg-track" cx="20" cy="20" r="17.6"></circle>
-          <circle
-            cx="20"
-            cy="20"
-            r="17.6"
-            pathLength="100"
-            stroke-dasharray="0 100"
-            transform="rotate(-90 20 20)"
-          ></circle>
-          <g transform="translate(11.1 11.1) scale(.89)" stroke-width="1.65">
-            <circle cx="10" cy="10" r="8"></circle>
-            <path d="M10 5.6v4.7l3 1.9"></path>
-          </g>
+        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="8"></circle>
+          <path d="M10 5.6v4.7l3 1.9"></path>
         </svg>
-        <div class="cg-meta">
-          <div>5 小时</div>
-          <small>—</small>
-        </div>
         <div class="cg-value">
           <span data-number=""></span>
           <span>%</span>
+        </div>
+        <div class="cg-meta">
+          <span>5 小时</span>
+          <small>—</small>
         </div>
         <div class="cg-widebar"></div>
       </div>
       <div class="cg-row cg-q2">
-        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-          <circle class="cg-track" cx="20" cy="20" r="17.6"></circle>
-          <circle
-            cx="20"
-            cy="20"
-            r="17.6"
-            pathLength="100"
-            stroke-dasharray="0 100"
-            transform="rotate(-90 20 20)"
-          ></circle>
-          <g transform="translate(11.1 11) scale(.89)" stroke-width="1.65">
-            <rect x="2.4" y="3.8" width="15.2" height="13.8" rx="2.65"></rect>
-            <path d="M6.3 2.1v3.5m7.4-3.5v3.5M2.5 8.1h15"></path>
-          </g>
+        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+          <rect x="2.4" y="3.8" width="15.2" height="13.8" rx="2.65"></rect>
+          <path d="M6.3 2.1v3.5m7.4-3.5v3.5M2.5 8.1h15"></path>
         </svg>
-        <div class="cg-meta">
-          <div>每周</div>
-          <small>—</small>
-        </div>
         <div class="cg-value">
           <span data-number=""></span>
           <span>%</span>
+        </div>
+        <div class="cg-meta">
+          <span>每周</span>
+          <small>—</small>
         </div>
         <div class="cg-widebar"></div>
       </div>
